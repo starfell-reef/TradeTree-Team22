@@ -88,6 +88,10 @@ public class UserProfileService {
 				.orElseThrow(UserProfileAuthenticationException::new);
 	}
 
+	public UserProfile requireUser(UUID id) {
+		return repository.findById(id).orElseThrow(UserProfileAuthenticationException::new);
+	}
+
 	@Transactional
 	public boolean createBootstrapAdmin(String username, String password) {
 		String normalizedUsername = username.trim().toLowerCase(Locale.ROOT);

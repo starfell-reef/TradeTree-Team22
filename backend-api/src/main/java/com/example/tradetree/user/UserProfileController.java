@@ -5,8 +5,11 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/users")
 public class UserProfileController {
+
+	static final String USER_ID_ATTRIBUTE = UserProfileController.class.getName() + ".userId";
 
 	private final UserProfileService service;
 
@@ -32,8 +37,25 @@ public class UserProfileController {
 	}
 
 	@PostMapping("/login")
-	public UserProfileResponse login(@Valid @RequestBody LoginRequest request) {
+	public UserProfileResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
 		UserProfile profile = service.authenticate(request.username(), request.password());
+		HttpSession existingSession = httpRequest.getSession(false);
+		if (existingSession != null) {
+			existingSession.invalidate();
+		}
+		httpRequest.getSession(true).setAttribute(USER_ID_ATTRIBUTE, profile.getId());
+		return new UserProfileResponse(profile.getId(), profile.getUsername(), profile.getEmail());
+	}
+
+	@GetMapping("/session")
+	public UserProfileResponse getSession(HttpServletRequest request) {
+		HttpSession session = request.getSession(false);
+		Object userId = session == null ? null : session.getAttribute(USER_ID_ATTRIBUTE);
+		if (!(userId instanceof UUID id)) {
+			throw new UserProfileAuthenticationException();
+		}
+
+		UserProfile profile = service.requireUser(id);
 		return new UserProfileResponse(profile.getId(), profile.getUsername(), profile.getEmail());
 	}
 

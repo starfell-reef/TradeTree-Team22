@@ -48,3 +48,6 @@ $env:DEMO_ADMIN_PASSWORD = "replace-with-a-private-password-of-12-or-more-charac
 ```
 
 In a hosted demo, configure those as backend environment variables instead of putting the password in source control. The admin account is created only on first startup against a database where the username is unused.
+
+"
+.\mvnw.cmd spring-boot:run

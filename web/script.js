@@ -62,9 +62,35 @@ async function sendApiRequest(apiBaseUrl, path, options) {
     return response.status === 204 ? null : response.json();
 }
 
+function getApiBaseUrl() {
+    const configuredUrl = document.querySelector('meta[name="api-base-url"]')?.content;
+    const apiUrl = new URL(configuredUrl || `http://${window.location.hostname}:8080`);
+    const localHosts = ['localhost', '127.0.0.1'];
+    if (localHosts.includes(apiUrl.hostname) && localHosts.includes(window.location.hostname)) {
+        apiUrl.hostname = window.location.hostname;
+    }
+    return apiUrl.origin;
+}
+
+function updateSignedInUser(username, role) {
+    const signedInName = `@${username}`;
+    document.querySelectorAll('.left-sidebar .display-name').forEach(function (element) {
+        element.textContent = username;
+    });
+    document.querySelectorAll('.left-sidebar .username').forEach(function (element) {
+        element.textContent = signedInName;
+    });
+
+    const loginLink = document.querySelector('.site-header nav a[href="login.html"]');
+    if (loginLink) {
+        loginLink.href = role === 'admin' ? 'adminProfile.html' : 'profile.html';
+        loginLink.textContent = signedInName;
+        loginLink.setAttribute('aria-label', `Signed in as ${signedInName}`);
+    }
+}
+
 if (loginForm && createProfileForm) {
-    const apiBaseUrl = document.querySelector('meta[name="api-base-url"]')?.content
-        || 'http://localhost:8080';
+    const apiBaseUrl = getApiBaseUrl();
     const authStatus = document.getElementById('auth-status');
     const createProfileStatus = document.getElementById('create-profile-status');
     const loginPassword = document.getElementById('password');
@@ -82,12 +108,14 @@ if (loginForm && createProfileForm) {
         try {
             const profile = await sendApiRequest(apiBaseUrl, '/api/users/login', {
                 method: 'POST',
+                credentials: 'include',
                 body: JSON.stringify({
                     username: document.getElementById('username').value,
                     password: loginPassword.value
                 })
             });
             loginPassword.value = '';
+            updateSignedInUser(profile.username, 'user');
             setStatus(authStatus, `Sign-in successful. Welcome, ${profile.username}.`, 'success');
         } catch (error) {
             setStatus(authStatus, error.message, 'error');
@@ -129,8 +157,7 @@ if (loginForm && createProfileForm) {
 const adminPage = document.body.dataset.adminPage === 'true';
 
 if (adminPage) {
-    const apiBaseUrl = document.querySelector('meta[name="api-base-url"]')?.content
-        || 'http://localhost:8080';
+    const apiBaseUrl = getApiBaseUrl();
     const gate = document.createElement('section');
     gate.className = 'admin-access-gate';
     gate.setAttribute('aria-labelledby', 'admin-access-title');
@@ -166,6 +193,7 @@ if (adminPage) {
     function grantAdminAccess(username) {
         document.body.dataset.adminAuthorized = 'true';
         gate.hidden = true;
+        updateSignedInUser(username, 'admin');
         const navigation = document.querySelector('.site-header nav ul')
             || document.querySelector('.site-header nav');
         if (navigation && !document.querySelector('.admin-logout')) {
@@ -197,6 +225,7 @@ if (adminPage) {
         }
 
         loadAdminAnalytics();
+        loadAdminReports();
     }
 
     async function loadAdminAnalytics() {
@@ -234,6 +263,60 @@ if (adminPage) {
                 setAccessStatus('Your admin session has expired. Please sign in again.', 'error');
             }
         }
+    }
+
+    async function loadAdminReports() {
+        const status = document.getElementById('tickets-status');
+        const results = document.getElementById('tickets-list');
+        if (!status || !results) {
+            return;
+        }
+
+        status.textContent = 'Loading tickets...';
+        try {
+            const reports = await sendApiRequest(apiBaseUrl, '/api/admin/reports', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            renderReportItems(reports, results, true);
+            status.textContent = reports.length ? 'Tickets loaded.' : 'No tickets have been submitted.';
+        } catch (error) {
+            status.textContent = error.message;
+            if (error.status === 401) {
+                document.body.dataset.adminAuthorized = 'false';
+                gate.hidden = false;
+                passwordInput.value = '';
+                setAccessStatus('Your admin session has expired. Please sign in again.', 'error');
+            }
+        }
+    }
+
+    const ticketsList = document.getElementById('tickets-list');
+    if (ticketsList) {
+        ticketsList.addEventListener('click', async function (event) {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+            const button = event.target.closest('[data-report-resolve]');
+            if (!button) {
+                return;
+            }
+
+            button.disabled = true;
+            const status = document.getElementById('tickets-status');
+            status.textContent = 'Updating ticket...';
+            try {
+                await sendApiRequest(
+                    apiBaseUrl,
+                    `/api/admin/reports/${encodeURIComponent(button.dataset.reportResolve)}/resolve`,
+                    { method: 'POST', credentials: 'include' }
+                );
+                await loadAdminReports();
+            } catch (error) {
+                button.disabled = false;
+                status.textContent = error.message;
+            }
+        });
     }
 
     form.addEventListener('submit', async function (event) {
@@ -279,6 +362,35 @@ if (adminPage) {
     });
 }
 
+if (!adminPage) {
+    const apiBaseUrl = getApiBaseUrl();
+    const loginLink = document.querySelector('.site-header nav a[href="login.html"]');
+    sendApiRequest(apiBaseUrl, '/api/users/session', {
+        method: 'GET',
+        credentials: 'include'
+    }).then(function (profile) {
+        updateSignedInUser(profile.username, 'user');
+    }).catch(function (error) {
+        if (error.status === 401) {
+            return sendApiRequest(apiBaseUrl, '/api/admin/session', {
+                method: 'GET',
+                credentials: 'include'
+            }).then(function (session) {
+                updateSignedInUser(session.username, 'admin');
+            }).catch(function (adminError) {
+                if (adminError.status !== 401 && loginLink) {
+                    loginLink.textContent = 'Account unavailable';
+                    loginLink.setAttribute('aria-label', 'Unable to load the signed-in account');
+                }
+            });
+        }
+        if (loginLink) {
+            loginLink.textContent = 'Account unavailable';
+            loginLink.setAttribute('aria-label', 'Unable to load the signed-in account');
+        }
+    });
+}
+
 const currentPage = window.location.pathname.split('/').pop() || 'index.html';
 
 const reportDialog = document.querySelector('.report-dialog');
@@ -289,11 +401,18 @@ if (reportDialog && reportForm) {
     const reportTitle = document.getElementById('report-dialog-title');
     const reportDetails = document.getElementById('report-details');
     const reportStatus = reportForm.querySelector('.report-status');
+    const apiBaseUrl = getApiBaseUrl();
 
     document.querySelectorAll('[data-report-open]').forEach(function (button) {
         button.addEventListener('click', function () {
             reportOpener = button;
             const target = button.dataset.reportTarget;
+            const targetElement = target === 'listing'
+                ? document.querySelector('.listing-title h2')
+                : document.querySelector('.profile-block .username, aside .username');
+            reportForm.dataset.targetType = target;
+            reportForm.dataset.targetName =
+                targetElement?.textContent.trim().replace(/^@/, '') || target;
             reportTitle.textContent = `Report ${target}`;
             reportDetails.placeholder = `Explain why you are reporting this ${target}`;
             reportStatus.textContent = '';
@@ -313,10 +432,101 @@ if (reportDialog && reportForm) {
         }
     });
 
-    reportForm.addEventListener('submit', function (event) {
+    reportForm.addEventListener('submit', async function (event) {
         event.preventDefault();
-        reportStatus.textContent =
-            'Report submission is not available yet. Your report has not been sent.';
+        const submitButton = reportForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        reportStatus.textContent = 'Submitting report...';
+        try {
+            await sendApiRequest(apiBaseUrl, '/api/reports', {
+                method: 'POST',
+                credentials: 'include',
+                body: JSON.stringify({
+                    targetType: reportForm.dataset.targetType,
+                    targetName: reportForm.dataset.targetName,
+                    reason: document.getElementById('report-reason').value,
+                    details: reportDetails.value
+                })
+            });
+            reportForm.reset();
+            reportStatus.textContent = 'Report submitted. You can view it in My Reports.';
+        } catch (error) {
+            reportStatus.textContent = error.status === 401
+                ? 'Sign in to submit a report.'
+                : error.message;
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
+}
+
+const reportReasonLabels = {
+    harassment: 'Harassment or bullying',
+    scam: 'Scam or fraud',
+    'inappropriate-content': 'Inappropriate content',
+    'prohibited-item': 'Prohibited item',
+    spam: 'Spam',
+    other: 'Other'
+};
+
+function renderReportItems(reports, container, adminMode) {
+    container.replaceChildren();
+    if (reports.length === 0) {
+        return;
+    }
+
+    reports.forEach(function (report) {
+        const item = document.createElement('article');
+        item.className = adminMode ? 'ticket-item' : 'report-item';
+
+        const heading = document.createElement('h2');
+        heading.textContent = `Reported ${report.targetType.toLocaleLowerCase()}: ${report.targetName}`;
+        item.append(heading);
+
+        if (adminMode) {
+            const reporter = document.createElement('p');
+            reporter.textContent = `Submitted by: @${report.reporterUsername}`;
+            item.append(reporter);
+        }
+
+        const status = document.createElement('p');
+        status.textContent = `Status: ${report.status === 'RESOLVED' ? 'Resolved' : 'Pending review'}`;
+        item.append(status);
+
+        const reason = document.createElement('p');
+        reason.textContent = `Reason: ${reportReasonLabels[report.reason] || report.reason}`;
+        item.append(reason);
+
+        const details = document.createElement('p');
+        details.textContent = `Details: ${report.details}`;
+        item.append(details);
+
+        if (adminMode && report.status !== 'RESOLVED') {
+            const resolveButton = document.createElement('button');
+            resolveButton.type = 'button';
+            resolveButton.textContent = 'Mark resolved';
+            resolveButton.dataset.reportResolve = report.id;
+            item.append(resolveButton);
+        }
+        container.append(item);
+    });
+}
+
+const myReportsList = document.getElementById('my-reports-list');
+
+if (myReportsList) {
+    const apiBaseUrl = getApiBaseUrl();
+    const status = document.getElementById('my-reports-status');
+    sendApiRequest(apiBaseUrl, '/api/reports/mine', {
+        method: 'GET',
+        credentials: 'include'
+    }).then(function (reports) {
+        renderReportItems(reports, myReportsList, false);
+        status.textContent = reports.length ? '' : 'You have not submitted any reports.';
+    }).catch(function (error) {
+        status.textContent = error.status === 401
+            ? 'Sign in to view your reports.'
+            : error.message;
     });
 }
 
@@ -340,18 +550,13 @@ Object.entries(searchTargets).forEach(function ([inputId, targetSelector]) {
         return;
     }
 
-    const items = Array.from(document.querySelectorAll(targetSelector));
-    if (items.length === 0) {
-        return;
-    }
-
     if (inputId === 'listing-search' && document.getElementById('marketplace-search-form')) {
         return;
     }
 
     input.addEventListener('input', function () {
         const query = input.value.trim().toLocaleLowerCase();
-        items.forEach(function (item) {
+        Array.from(document.querySelectorAll(targetSelector)).forEach(function (item) {
             item.hidden = !item.textContent.toLocaleLowerCase().includes(query);
         });
     });
