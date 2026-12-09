@@ -33,15 +33,15 @@
 
                 <nav class="sidebar-nav" aria-label="Sidebar navigation">
                     <a href="new-listing.html">New listing</a>
-                    <a href="#">Your listings</a>
+                    <a href="profile.html">Your listings</a>
                     <a href="marketplace.html">Marketplace</a>
-                    <a href="#">Following</a>
+                    <span class="nav-unavailable" aria-disabled="true">Following (coming soon)</span>
                     <a href="conversations.html">Messages</a>
                     <a href="myReports.html">My Reports</a>
                 </nav>
 
                 <div class="sidebar-settings">
-                    <a href="#">Settings</a>
+                    <span class="nav-unavailable" aria-disabled="true">Settings (coming soon)</span>
                 </div>
             </aside>
 
@@ -50,19 +50,8 @@
                     <h1>My Reports</h1>
                 </div>
 
-                <div class="report-list">
-                    <article class="report-item">
-                        <h2>Reported listing: Item 1</h2>
-                        <p>Status: Pending review</p>
-                        <p>Reason: Listing contains false description.</p>
-                    </article>
-
-                    <article class="report-item">
-                        <h2>Reported listing: Item 2</h2>
-                        <p>Status: Resolved</p>
-                        <p>Reason: Suspicious account activity.</p>
-                    </article>
-                </div>
+                <p id="my-reports-status" role="status" aria-live="polite">Loading your reports...</p>
+                <div class="report-list" id="my-reports-list"></div>
             </section>
         </main>
 
@@ -70,6 +59,7 @@
         <p>&copy; 2026 TradeTree</p>
     </footer>
     </div>
+    <script src="script.js"></script>
 </body>
 
 </html>

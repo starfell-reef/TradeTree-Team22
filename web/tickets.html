@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body>
+<body data-admin-page="true">
     <div class="layout">
         <header class="site-header">
             <div class="site-brand" aria-label="TradeTree home">
@@ -38,7 +38,7 @@
                 </nav>
 
                 <div class="sidebar-settings">
-                    <a href="#">Settings</a>
+                    <span class="nav-unavailable" aria-disabled="true">Settings (coming soon)</span>
                 </div>
             </aside>
 
@@ -52,21 +52,8 @@
                     </div>
                 </div>
 
-                <div class="ticket-list">
-                    <article class="ticket-item">
-                        <h2>Reported listing: Item 1</h2>
-                        <p>Submitted by: @user1</p>
-                        <p>Reason: Listing contains false item description.</p>
-                        <button type="button">Mark Resolved</button>
-                    </article>
-
-                    <article class="ticket-item">
-                        <h2>Reported listing: Item 2</h2>
-                        <p>Submitted by: @user2</p>
-                        <p>Reason: User is using a scam tactic.</p>
-                        <button type="button">Mark Resolved</button>
-                    </article>
-                </div>
+                <p id="tickets-status" role="status" aria-live="polite">Loading tickets...</p>
+                <div class="ticket-list" id="tickets-list"></div>
             </section>
         </main>
 
@@ -74,6 +61,7 @@
         <p>&copy; 2026 TradeTree</p>
     </footer>
     </div>
+    <script src="script.js"></script>
 </body>
 
 </html>
