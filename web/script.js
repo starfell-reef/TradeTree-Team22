@@ -117,6 +117,7 @@ if (loginForm && createProfileForm) {
             loginPassword.value = '';
             updateSignedInUser(profile.username, 'user');
             setStatus(authStatus, `Sign-in successful. Welcome, ${profile.username}.`, 'success');
+            window.location.href = 'marketplace.html';
         } catch (error) {
             setStatus(authStatus, error.message, 'error');
         } finally {
@@ -225,7 +226,6 @@ if (adminPage) {
         }
 
         loadAdminAnalytics();
-        loadAdminReports();
     }
 
     async function loadAdminAnalytics() {
@@ -265,60 +265,6 @@ if (adminPage) {
         }
     }
 
-    async function loadAdminReports() {
-        const status = document.getElementById('tickets-status');
-        const results = document.getElementById('tickets-list');
-        if (!status || !results) {
-            return;
-        }
-
-        status.textContent = 'Loading tickets...';
-        try {
-            const reports = await sendApiRequest(apiBaseUrl, '/api/admin/reports', {
-                method: 'GET',
-                credentials: 'include'
-            });
-            renderReportItems(reports, results, true);
-            status.textContent = reports.length ? 'Tickets loaded.' : 'No tickets have been submitted.';
-        } catch (error) {
-            status.textContent = error.message;
-            if (error.status === 401) {
-                document.body.dataset.adminAuthorized = 'false';
-                gate.hidden = false;
-                passwordInput.value = '';
-                setAccessStatus('Your admin session has expired. Please sign in again.', 'error');
-            }
-        }
-    }
-
-    const ticketsList = document.getElementById('tickets-list');
-    if (ticketsList) {
-        ticketsList.addEventListener('click', async function (event) {
-            if (!(event.target instanceof Element)) {
-                return;
-            }
-            const button = event.target.closest('[data-report-resolve]');
-            if (!button) {
-                return;
-            }
-
-            button.disabled = true;
-            const status = document.getElementById('tickets-status');
-            status.textContent = 'Updating ticket...';
-            try {
-                await sendApiRequest(
-                    apiBaseUrl,
-                    `/api/admin/reports/${encodeURIComponent(button.dataset.reportResolve)}/resolve`,
-                    { method: 'POST', credentials: 'include' }
-                );
-                await loadAdminReports();
-            } catch (error) {
-                button.disabled = false;
-                status.textContent = error.message;
-            }
-        });
-    }
-
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
         const submitButton = form.querySelector('button[type="submit"]');
@@ -326,7 +272,7 @@ if (adminPage) {
         setAccessStatus('Verifying administrator account...', 'info');
 
         try {
-            const session = await sendApiRequest(apiBaseUrl, '/api/admin/session', {
+            await sendApiRequest(apiBaseUrl, '/api/admin/session', {
                 method: 'POST',
                 credentials: 'include',
                 body: JSON.stringify({
@@ -335,7 +281,7 @@ if (adminPage) {
                 })
             });
             passwordInput.value = '';
-            grantAdminAccess(session.username);
+            window.location.href = 'marketplace.html';
         } catch (error) {
             passwordInput.value = '';
             setAccessStatus(error.status === 401
@@ -413,6 +359,7 @@ if (reportDialog && reportForm) {
             reportForm.dataset.targetType = target;
             reportForm.dataset.targetName =
                 targetElement?.textContent.trim().replace(/^@/, '') || target;
+            reportForm.dataset.targetPath = target === 'listing' ? 'listing.html' : 'profile.html';
             reportTitle.textContent = `Report ${target}`;
             reportDetails.placeholder = `Explain why you are reporting this ${target}`;
             reportStatus.textContent = '';
@@ -444,12 +391,13 @@ if (reportDialog && reportForm) {
                 body: JSON.stringify({
                     targetType: reportForm.dataset.targetType,
                     targetName: reportForm.dataset.targetName,
+                    targetPath: reportForm.dataset.targetPath,
                     reason: document.getElementById('report-reason').value,
                     details: reportDetails.value
                 })
             });
             reportForm.reset();
-            reportStatus.textContent = 'Report submitted. You can view it in My Reports.';
+            reportStatus.textContent = 'Report submitted. You can view it under Tickets.';
         } catch (error) {
             reportStatus.textContent = error.status === 401
                 ? 'Sign in to submit a report.'
@@ -469,7 +417,7 @@ const reportReasonLabels = {
     other: 'Other'
 };
 
-function renderReportItems(reports, container, adminMode) {
+function renderReportItems(reports, container, adminMode, currentUsername) {
     container.replaceChildren();
     if (reports.length === 0) {
         return;
@@ -477,38 +425,104 @@ function renderReportItems(reports, container, adminMode) {
 
     reports.forEach(function (report) {
         const item = document.createElement('article');
-        item.className = adminMode ? 'ticket-item' : 'report-item';
+        item.className = adminMode || container.id === 'tickets-list' ? 'ticket-item' : 'report-item';
 
-        const heading = document.createElement('h2');
-        heading.textContent = `Reported ${report.targetType.toLocaleLowerCase()}: ${report.targetName}`;
-        item.append(heading);
+        const statusText = report.status === 'RESOLVED' ? 'Resolved' : 'In progress';
+        const ticketDetails = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent =
+            `Reported ${report.targetType.toLocaleLowerCase()}: ${report.targetName} — ${statusText}`;
+        ticketDetails.append(summary);
 
         if (adminMode) {
+            const expectedTargetPath = report.targetType === 'LISTING' ? 'listing.html' : 'profile.html';
+            if (report.targetPath === expectedTargetPath) {
+                const targetLink = document.createElement('a');
+                targetLink.href = report.targetPath;
+                targetLink.target = '_blank';
+                targetLink.rel = 'noopener';
+                targetLink.textContent = report.targetType === 'LISTING'
+                    ? 'Open reported listing'
+                    : 'Open reported user profile';
+                ticketDetails.append(targetLink);
+            }
+
             const reporter = document.createElement('p');
             reporter.textContent = `Submitted by: @${report.reporterUsername}`;
-            item.append(reporter);
+            ticketDetails.append(reporter);
         }
 
         const status = document.createElement('p');
-        status.textContent = `Status: ${report.status === 'RESOLVED' ? 'Resolved' : 'Pending review'}`;
-        item.append(status);
+        status.textContent = `Status: ${statusText}`;
+        ticketDetails.append(status);
 
         const reason = document.createElement('p');
         reason.textContent = `Reason: ${reportReasonLabels[report.reason] || report.reason}`;
-        item.append(reason);
+        ticketDetails.append(reason);
 
         const details = document.createElement('p');
         details.textContent = `Details: ${report.details}`;
-        item.append(details);
+        ticketDetails.append(details);
 
         if (adminMode && report.status !== 'RESOLVED') {
             const resolveButton = document.createElement('button');
             resolveButton.type = 'button';
             resolveButton.textContent = 'Mark resolved';
-            resolveButton.dataset.reportResolve = report.id;
-            item.append(resolveButton);
+            resolveButton.dataset.reportAction = 'resolve';
+            resolveButton.dataset.reportId = report.id;
+            ticketDetails.append(resolveButton);
         }
+
+        if (!adminMode || report.reporterUsername === currentUsername) {
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.textContent = 'Delete report';
+            deleteButton.dataset.reportAction = 'delete';
+            deleteButton.dataset.reportId = report.id;
+            ticketDetails.append(deleteButton);
+        }
+
+        item.append(ticketDetails);
         container.append(item);
+    });
+}
+
+function bindReportActions(container, status, reloadReports, apiBaseUrl) {
+    container.addEventListener('click', async function (event) {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+        const button = event.target.closest('button[data-report-action]');
+        if (!button) {
+            return;
+        }
+
+        const action = button.dataset.reportAction;
+        if (action === 'delete' && !window.confirm('Delete this report? This cannot be undone.')) {
+            return;
+        }
+
+        button.disabled = true;
+        status.textContent = action === 'resolve' ? 'Resolving ticket...' : 'Deleting report...';
+        try {
+            const ticketId = encodeURIComponent(button.dataset.reportId);
+            await sendApiRequest(
+                apiBaseUrl,
+                action === 'resolve'
+                    ? `/api/admin/reports/${ticketId}/resolve`
+                    : `/api/reports/${ticketId}`,
+                {
+                    method: action === 'resolve' ? 'POST' : 'DELETE',
+                    credentials: 'include'
+                }
+            );
+            await reloadReports();
+        } catch (error) {
+            status.textContent = error.message;
+            status.dataset.status = 'error';
+        } finally {
+            button.disabled = false;
+        }
     });
 }
 
@@ -517,17 +531,76 @@ const myReportsList = document.getElementById('my-reports-list');
 if (myReportsList) {
     const apiBaseUrl = getApiBaseUrl();
     const status = document.getElementById('my-reports-status');
-    sendApiRequest(apiBaseUrl, '/api/reports/mine', {
-        method: 'GET',
-        credentials: 'include'
-    }).then(function (reports) {
-        renderReportItems(reports, myReportsList, false);
-        status.textContent = reports.length ? '' : 'You have not submitted any reports.';
-    }).catch(function (error) {
-        status.textContent = error.status === 401
-            ? 'Sign in to view your reports.'
-            : error.message;
-    });
+
+    async function loadMyReports() {
+        try {
+            const reports = await sendApiRequest(apiBaseUrl, '/api/reports/mine', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            renderReportItems(reports, myReportsList, false);
+            status.textContent = reports.length ? '' : 'You have not submitted any reports.';
+        } catch (error) {
+            status.textContent = error.status === 401
+                ? 'Sign in to view your reports.'
+                : error.message;
+        }
+    }
+
+    bindReportActions(myReportsList, status, loadMyReports, apiBaseUrl);
+    loadMyReports();
+}
+
+const ticketsList = document.getElementById('tickets-list');
+
+if (ticketsList) {
+    const apiBaseUrl = getApiBaseUrl();
+    const status = document.getElementById('tickets-status');
+    const signInPrompt = document.getElementById('tickets-sign-in');
+
+    async function loadTickets() {
+        status.textContent = 'Loading tickets...';
+        signInPrompt.hidden = true;
+
+        try {
+            let session;
+            let adminMode = false;
+            try {
+                session = await sendApiRequest(apiBaseUrl, '/api/users/session', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+            } catch (error) {
+                if (error.status !== 401) {
+                    throw error;
+                }
+                session = await sendApiRequest(apiBaseUrl, '/api/admin/session', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                adminMode = true;
+            }
+
+            const reports = await sendApiRequest(
+                apiBaseUrl,
+                adminMode ? '/api/admin/reports' : '/api/reports/mine',
+                { method: 'GET', credentials: 'include' }
+            );
+            renderReportItems(reports, ticketsList, adminMode, session.username);
+            status.textContent = reports.length
+                ? 'Tickets loaded.'
+                : 'No tickets have been submitted.';
+        } catch (error) {
+            status.textContent = error.status === 401
+                ? 'Sign in to view tickets.'
+                : error.message;
+            signInPrompt.hidden = error.status !== 401;
+            status.dataset.status = 'error';
+        }
+    }
+
+    bindReportActions(ticketsList, status, loadTickets, apiBaseUrl);
+    loadTickets();
 }
 
 document.querySelectorAll('a[href]').forEach(function (link) {

@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body data-admin-page="true">
+<body>
     <div class="layout">
         <header class="site-header">
             <div class="site-brand" aria-label="TradeTree home">
@@ -17,22 +17,22 @@
                 <a class="site-logo" href="index.html">TradeTree</a>
             </div>
             <nav aria-label="Main navigation">
-                <a href="adminMarketplace.html">Marketplace</a>
+                <a href="marketplace.html">Marketplace</a>
                 <a href="about.html">About</a>
                 <a href="login.html">Log in</a>
             </nav>
         </header>
 
         <main class="page-shell">
-            <aside class="left-sidebar" aria-label="Admin sidebar">
+            <aside class="left-sidebar" aria-label="Account navigation">
                 <div class="profile-block">
                     <div class="profile-avatar" aria-hidden="true"></div>
-                    <div class="display-name">admin profile</div>
-                    <div class="username">@admin</div>
+                    <div class="display-name">Account</div>
+                    <div class="username">@username</div>
                 </div>
 
                 <nav class="sidebar-nav" aria-label="Sidebar navigation">
-                    <a href="adminProfile.html">Profile</a>
+                    <a href="profile.html">Profile</a>
                     <a href="marketplace.html">Marketplace</a>
                     <a href="tickets.html">Tickets</a>
                 </nav>
@@ -42,7 +42,7 @@
                 </div>
             </aside>
 
-            <section class="content-panel" aria-label="Admin tickets">
+            <section class="content-panel" aria-label="Tickets">
                 <div class="search-header">
                     <h1>Tickets</h1>
                     <div class="search-bar">
@@ -53,6 +53,11 @@
                 </div>
 
                 <p id="tickets-status" role="status" aria-live="polite">Loading tickets...</p>
+                <p id="tickets-sign-in" hidden>
+                    Sign in to view tickets:
+                    <a href="login.html">user sign-in</a> or
+                    <a href="adminAnalytics.html">admin sign-in</a>.
+                </p>
                 <div class="ticket-list" id="tickets-list"></div>
             </section>
         </main>

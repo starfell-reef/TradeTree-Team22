@@ -50,7 +50,6 @@ public class AdminSessionController {
 
 		Object adminId = session.getAttribute(ADMIN_ID_ATTRIBUTE);
 		if (!(adminId instanceof UUID id)) {
-			session.invalidate();
 			throw new UserProfileAuthenticationException();
 		}
 

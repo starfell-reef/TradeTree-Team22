@@ -34,6 +34,9 @@ public class ReportTicket {
 	@Column(name = "target_name", nullable = false, length = 160)
 	private String targetName;
 
+	@Column(name = "target_path", length = 32)
+	private String targetPath;
+
 	@Column(nullable = false, length = 32)
 	private String reason;
 
@@ -51,10 +54,16 @@ public class ReportTicket {
 	}
 
 	public ReportTicket(
-			UserProfile reporter, TargetType targetType, String targetName, String reason, String details) {
+			UserProfile reporter,
+			TargetType targetType,
+			String targetName,
+			String targetPath,
+			String reason,
+			String details) {
 		this.reporter = reporter;
 		this.targetType = targetType;
 		this.targetName = targetName;
+		this.targetPath = targetPath;
 		this.reason = reason;
 		this.details = details;
 	}
@@ -80,6 +89,10 @@ public class ReportTicket {
 
 	public String getTargetName() {
 		return targetName;
+	}
+
+	public String getTargetPath() {
+		return targetPath;
 	}
 
 	public String getReason() {

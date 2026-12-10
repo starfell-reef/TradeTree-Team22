@@ -69,6 +69,33 @@ class ReportTicketControllerTests {
 	}
 
 	@Test
+	void adminSessionCanCreateAndViewOwnReports() {
+		UUID adminId = UUID.randomUUID();
+		UserProfile admin = org.mockito.Mockito.mock(UserProfile.class);
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(AdminSessionController.ADMIN_ID_ATTRIBUTE, adminId);
+		request.setSession(session);
+		ReportTicketService.ReportResponse report = new ReportTicketService.ReportResponse(
+				UUID.randomUUID(), "LISTING", "item", "listing.html", "spam", "details", "PENDING", "admin", null);
+		when(userProfileService.requireAdmin(adminId)).thenReturn(admin);
+		when(reportTicketService.create(adminId, "LISTING", "item", "listing.html", "spam", "details"))
+				.thenReturn(report);
+		when(reportTicketService.findMine(adminId)).thenReturn(List.of(report));
+		ReportTicketController controller = new ReportTicketController(userProfileService, reportTicketService);
+
+		assertEquals(
+				report,
+				controller.create(
+						new ReportTicketController.CreateReportRequest(
+								"LISTING", "item", "listing.html", "spam", "details"),
+						request));
+		assertEquals(List.of(report), controller.findMine(request));
+		verify(userProfileService, org.mockito.Mockito.times(2)).requireAdmin(adminId);
+		verify(reportTicketService).findMine(adminId);
+	}
+
+	@Test
 	void myReportsAreScopedToTheAuthenticatedUserId() {
 		UUID reporterId = UUID.randomUUID();
 		MockHttpServletRequest request = new MockHttpServletRequest();
@@ -81,6 +108,21 @@ class ReportTicketControllerTests {
 		assertTrue(controller.findMine(request).isEmpty());
 		verify(userProfileService).requireUser(reporterId);
 		verify(reportTicketService).findMine(reporterId);
+	}
+
+	@Test
+	void checkingAdminSessionDoesNotInvalidateRegularUserSession() {
+		UUID userId = UUID.randomUUID();
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(UserProfileController.USER_ID_ATTRIBUTE, userId);
+		request.setSession(session);
+
+		assertThrows(
+				UserProfileAuthenticationException.class,
+				() -> new AdminSessionController(userProfileService).getSession(request));
+
+		assertEquals(userId, session.getAttribute(UserProfileController.USER_ID_ATTRIBUTE));
 	}
 
 	@Test

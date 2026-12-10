@@ -1222,6 +1222,25 @@ button[aria-disabled="true"] {
     border-radius: var(--soft-corner);
 }
 
+.ticket-item,
+.report-item {
+    margin-block: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-medium);
+}
+
+.ticket-item summary,
+.report-item summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.ticket-item button,
+.report-item button {
+    width: auto;
+    margin: 0.5rem 0.5rem 0 0;
+}
+
 .chat-thread {
     gap: 0.5rem;
     border-radius: var(--soft-corner);

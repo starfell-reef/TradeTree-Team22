@@ -34,6 +34,13 @@ The backend checks sign-in credentials against the database and returns the publ
 ## Admin analytics
 Keeps track of how many accounts are created, and how many of those accounts sign in. The admins are then able to generate a report to view the statistics of this information.
 
+## Reports and tickets
+Authenticated users and administrators can report users or listings. The Tickets page shows each user only the reports they submitted; administrators can see all reports. Ticket details expand to show the submitted reason and details, and the reporter can delete their own report.
+
+Reports retain the target name and an internal link to the profile or listing page where the report was submitted. Administrators can open that page from the ticket details. Listings are currently static pages, so this is a page-context link rather than a database relationship to a listing record.
+
+Administrators resolve reports from the Tickets page. Resolving moves the ticket from `report_tickets` to `completed_report_tickets` in the same PostgreSQL database. Both active and completed tickets remain visible to the reporter and administrators until deleted by the reporter.
+
 ## Admin access
 Admin pages create a server-side session through `POST /api/admin/session` after verifying the account's credentials and admin role. The session cookie is used to validate access to `GET /api/admin/analytics`; `GET` and `DELETE /api/admin/session` check and end the session. Cross-origin web clients must be included in `CORS_ALLOWED_ORIGINS` for credentialed requests. Regular registrations are not admins and cannot grant themselves admin access.
 
